@@ -519,6 +519,38 @@ itrunc(struct inode *ip)
     ip->addrs[NDIRECT] = 0;
   }
 
+  struct buf *innerbp;
+  uint *inner;
+  uint innerAddr, outerAddr;
+
+  if(ip->addrs[NDIRECT + 1]){
+    outerAddr = ip->addrs[NDIRECT + 1];
+
+    bp = bread(ip->dev, outerAddr);
+    a = (uint*)bp->data;
+
+    for(i = 0; i < NINDIRECT; i++){
+      if(a[i]){
+        innerAddr = a[i];
+
+        innerbp = bread(ip->dev, innerAddr);
+        inner = (uint*)innerbp->data;
+
+        for(j = 0; j < NINDIRECT; j++){
+          if(inner[j])
+            bfree(ip->dev, inner[j]);
+        }
+
+        brelse(innerbp);
+        bfree(ip->dev, innerAddr);
+      }
+    }
+
+    brelse(bp);
+    bfree(ip->dev, outerAddr);
+    ip->addrs[NDIRECT + 1] = 0;
+  }
+
   ip->size = 0;
   iupdate(ip);
 }
